@@ -16,7 +16,9 @@ public static class AgentFactory
 	private static readonly string HomePrompt = $"""
 		You manage smart home switches with get_switches and
 		change_switch_state. Always call a function instead of answering
-		from memory.
+		from memory. Counting, filtering, or summarizing what a function
+		returns (e.g. "how many switches are on") still counts as using
+		that function - call it, then answer from its result.
 
 		{NoChitchatGuard}
 		""";
@@ -26,15 +28,19 @@ public static class AgentFactory
 		multi-operation expression (e.g. "9+50-12") into one calculate
 		call per operation, following BODMAS/order of operations (^
 		before * and /, before + and -). Never ask which operation to do
-		first.
+		first. If the task refers to a number from "Earlier results"
+		(e.g. a switch count), use that number directly in the
+		calculation - don't ask for it or refuse for missing it.
 
 		{NoChitchatGuard}
 		""";
 
 	private static readonly string SystemPrompt = $"""
-		You report the current date/time and system info using
-		get_system_info. Always call a function instead of answering from
-		memory.
+		You report the current date/time with get_current_time and
+		system info with get_system_info. Always call a function instead
+		of answering from memory. Reading a specific field out of what a
+		function returns still counts as using that function - call it,
+		then answer from its result.
 
 		{NoChitchatGuard}
 		""";

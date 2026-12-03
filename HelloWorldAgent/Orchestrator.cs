@@ -57,6 +57,7 @@ public static class Orchestrator
 		var prompt = string.Format(RouterPromptTemplate, historyText, request);
 		var routerReply = await routerChat.GetChatMessageContentAsync(prompt, RouterSettings);
 		var tasks = ParseTasks(routerReply.Content ?? "");
+		// Console.Error.WriteLine($"[DEBUG] router raw: {routerReply.Content}");
 
 		var independent = tasks.Where(t => !t.Depends).ToList();
 		var dependent = tasks.Where(t => t.Depends).ToList();
@@ -69,8 +70,11 @@ public static class Orchestrator
 		if (dependent.Count > 0)
 		{
 			var context = string.Join("\n", results.Select(r => $"- {r.Result}"));
+			// Console.Error.WriteLine($"[DEBUG] dependent context: {context}");
 			results.AddRange(await Task.WhenAll(dependent.Select(t => RunTaskAsync(agents, t, context))));
 		}
+
+		// Console.Error.WriteLine($"[DEBUG] results: {JsonSerializer.Serialize(results)}");
 
 		if (results.Count == 0)
 			return "Invalid operation/expression";

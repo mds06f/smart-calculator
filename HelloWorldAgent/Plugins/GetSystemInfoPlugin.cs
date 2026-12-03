@@ -39,4 +39,11 @@ public class GetSystemInfoPlugin
     {
         return _systemInfo;
     }
+
+    [KernelFunction("get_current_time")]
+    [Description("Get the current date and time")]
+    public async Task<string> GetCurrentTimeAsync()
+    {
+        return DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
+    }
 }

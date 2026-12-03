@@ -1,10 +1,11 @@
 ﻿using Microsoft.Extensions.Configuration;
 using Microsoft.SemanticKernel;
 using Microsoft.SemanticKernel.ChatCompletion;
-using Microsoft.SemanticKernel.Connectors.OpenAI;
-using HelloWorldAgent.Plugins;
+using HelloWorldAgent;
+using HelloWorldAgent.Agents;
 
-// 1. Build the configuration object
+const int contextMessages = 5; // only the most recent lines are sent, to cap cost
+
 IConfiguration config = new ConfigurationBuilder()
 	.SetBasePath(Directory.GetCurrentDirectory())
 	.AddJsonFile("appsettings.json", optional: false, reloadOnChange: true)
@@ -13,48 +14,19 @@ IConfiguration config = new ConfigurationBuilder()
 
 const string provider = "GroqCloud";
 
-// 2. Read individual values using colons for nested keys
 var modelName = config[$"{provider}:Model"] ?? throw new InvalidOperationException("Model name is not configured");
-var apiKey = config[$"{provider}:Key"] ?? throw new InvalidOperationException("Open Ai key is not configured");
+var apiKey = config[$"{provider}:Key"] ?? throw new InvalidOperationException("Groq API key is not configured");
+var endpoint = new Uri(config[$"{provider}:Url"] ?? throw new InvalidOperationException("GroqCloud URL is not configured"));
 
-var builder = Kernel.CreateBuilder();
+// Three specialist agents (one per plugin), plus a plain router/combiner kernel.
+var agents = AgentFactory.BuildAgents(modelName, apiKey, endpoint);
 
-//builder.AddOpenAIChatCompletion(modelName, apiKey);
-//builder.AddGoogleAIGeminiChatCompletion(
-//	modelId: modelName,
-//	apiKey: apiKey,
-//	apiVersion: GoogleAIVersion.V1_Beta
-//);
-builder.AddOpenAIChatCompletion(
-	modelId: modelName,
-	apiKey: apiKey,
-	endpoint: new Uri(config[$"{provider}:Url"] ?? throw new InvalidOperationException("GroqCloud URL is not configured"))
-);
+var routerKernel = Kernel.CreateBuilder()
+	.AddOpenAIChatCompletion(modelId: modelName, apiKey: apiKey, endpoint: endpoint)
+	.Build();
+var routerChat = routerKernel.GetRequiredService<IChatCompletionService>();
 
-var kernel = builder.Build();
-var chatService = kernel.GetRequiredService<IChatCompletionService>();
-
-// Add plugin
-kernel.Plugins.AddFromType<HelloWorldAgent.Plugins.SwitchesPlugin>();
-kernel.Plugins.AddFromType<HelloWorldAgent.Plugins.CalculatorPlugin>();
-kernel.Plugins.AddFromType<GetSystemInfoPlugin>();
-
-//Enable Planning
-var settings = new OpenAIPromptExecutionSettings()
-{
-	FunctionChoiceBehavior = FunctionChoiceBehavior.Auto(),
-	Temperature = 0.1
-};
-
-//var settings = new GeminiPromptExecutionSettings
-//{
-//	ToolCallBehavior = GeminiToolCallBehavior.AutoInvokeKernelFunctions
-//};
-
-//var result1 = await kernel.InvokePromptAsync("Give me a one-sentence summary of Semantic Kernel.");
-//Console.WriteLine(result1);
-
-ChatHistory history = [];
+var historyLines = new List<string>();
 string? userInput;
 do
 {
@@ -67,39 +39,16 @@ do
 		break;
 	}
 
-	// Adds the user input to the history
-	history.AddUserMessage(userInput);
-
-	// Calls LLM
 	try
 	{
-		//var result = chatService.GetChatMessageContentAsync(
-		//	chatHistory: history,
-		//	executionSettings: settings,
-		//	kernel: kernel
-		//).ContinueWith(task =>
-		//{
-		//	if (task.Status == TaskStatus.Faulted)
-		//		throw task.Exception ?? new Exception("Unknown error occurred while getting chat message content.");
+		var recentHistory = historyLines.Skip(Math.Max(0, historyLines.Count - contextMessages));
+		var historyText = recentHistory.Any() ? string.Join("\n", recentHistory) : "(none)";
 
-		//	// Display the result and add it to the history
-		//	Console.WriteLine($"Amber > {task.Result}");
+		var reply = await Orchestrator.RunAsync(userInput, historyText, agents, routerChat);
 
-		//	// Adds the message from LLM to the history
-		//	history.AddMessage(task.Result.Role, task.Result.Content ?? string.Empty);
-		//});
-
-		var result = await chatService.GetChatMessageContentAsync(
-			chatHistory: history,
-			executionSettings: settings,
-			kernel: kernel
-		);
-
-		// Display the result and add it to the history
-		Console.WriteLine($"Amber > {result}");
-
-		// Adds the message from LLM to the history
-		history.AddMessage(result.Role, result.Content ?? string.Empty);
+		Console.WriteLine($"Amber > {reply}");
+		historyLines.Add($"user: {userInput}");
+		historyLines.Add($"assistant: {reply}");
 	}
 	catch (Exception ex)
 	{

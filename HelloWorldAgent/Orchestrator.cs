@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.SemanticKernel.ChatCompletion;
+using Microsoft.SemanticKernel.Connectors.OpenAI;
 using HelloWorldAgent.Agents;
 using HelloWorldAgent.Models;
 
@@ -44,6 +45,9 @@ public static class Orchestrator
 		User request: {1}
 		""";
 
+	// Temperature 0 so the router/combiner give consistent wording run to run.
+	private static readonly OpenAIPromptExecutionSettings RouterSettings = new() { Temperature = 0 };
+
 	public static async Task<string> RunAsync(
 		string request,
 		string historyText,
@@ -51,7 +55,7 @@ public static class Orchestrator
 		IChatCompletionService routerChat)
 	{
 		var prompt = string.Format(RouterPromptTemplate, historyText, request);
-		var routerReply = await routerChat.GetChatMessageContentAsync(prompt);
+		var routerReply = await routerChat.GetChatMessageContentAsync(prompt, RouterSettings);
 		var tasks = ParseTasks(routerReply.Content ?? "");
 
 		var independent = tasks.Where(t => !t.Depends).ToList();
@@ -74,9 +78,11 @@ public static class Orchestrator
 		if (results.Count == 1)
 			return results[0].Result;
 
-		var combinedPrompt = "Combine these results into one short reply for the user:\n"
+		var combinedPrompt = "These are already-final results from different tools. State them "
+			+ "plainly for the user in one short reply. Do not recompute them, combine them "
+			+ "mathematically, or add them together:\n"
 			+ string.Join("\n", results.Select(r => $"- {r.Result}"));
-		var combined = await routerChat.GetChatMessageContentAsync(combinedPrompt);
+		var combined = await routerChat.GetChatMessageContentAsync(combinedPrompt, RouterSettings);
 		return combined.Content ?? "";
 	}
 

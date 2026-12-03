@@ -30,7 +30,15 @@ public class SpecialistAgent
 			history.AddUserMessage($"Earlier results:\n{context}");
 		history.AddUserMessage(task);
 
-		var result = await _chatService.GetChatMessageContentAsync(history, _settings, _kernel);
-		return result.Content ?? "";
+		// The model occasionally calls its function but returns no final text;
+		// one retry on the same request clears this up almost every time.
+		for (var attempt = 0; attempt < 2; attempt++)
+		{
+			var result = await _chatService.GetChatMessageContentAsync(history, _settings, _kernel);
+			if (!string.IsNullOrWhiteSpace(result.Content))
+				return result.Content;
+		}
+
+		return "Invalid operation/expression";
 	}
 }

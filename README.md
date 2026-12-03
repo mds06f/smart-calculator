@@ -13,7 +13,7 @@ up itself.
 - Three specialist agents, each scoped to one plugin:
   - `home` — `SwitchesPlugin` (list/toggle a few fake smart-home switches)
   - `calculator` — `CalculatorPlugin` (basic arithmetic: `+`, `-`, `*`, `/`, `^`)
-  - `system` — `GetSystemInfoPlugin` (basic OS/.NET info)
+  - `system` — `GetSystemInfoPlugin` (current date/time, basic OS/.NET info)
 - Requests that don't match any task get exactly: `Invalid operation/expression`
 
 ## Getting started
@@ -47,7 +47,7 @@ HelloWorldAgent/
 ├── Plugins/
 │   ├── CalculatorPlugin.cs         # calculate
 │   ├── SwitchesPlugin.cs           # get_switches, change_switch_state
-│   └── GetSystemInfoPlugin.cs      # get_system_info
+│   └── GetSystemInfoPlugin.cs      # get_current_time, get_system_info
 ├── Models/
 │   ├── SwitchModel.cs
 │   ├── AgentTask.cs                # {agent, task, depends} parsed from the router's reply

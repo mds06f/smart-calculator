@@ -13,19 +13,24 @@ public static class AgentFactory
 		your functions, reply with exactly: Invalid operation/expression
 		""";
 
+	// Prompts deliberately avoid naming functions (e.g. "get_switches"):
+	// the model is registered with its own plugin-qualified tool names
+	// (e.g. "SwitchesPlugin-get_switches"), and naming the bare function
+	// here led it to call that bare name instead of the real one, which
+	// Groq's API then rejects as unknown.
 	private static readonly string HomePrompt = $"""
-		You manage smart home switches with get_switches and
-		change_switch_state. Always call a function instead of answering
-		from memory. Counting, filtering, or summarizing what a function
-		returns (e.g. "how many switches are on") still counts as using
-		that function - call it, then answer from its result.
+		You manage smart home switches. Always call one of your functions
+		to list or change them, instead of answering from memory.
+		Counting, filtering, or summarizing what a function returns (e.g.
+		"how many switches are on") still counts as using that function -
+		call it, then answer from its result.
 
 		{NoChitchatGuard}
 		""";
 
 	private static readonly string CalculatorPrompt = $"""
-		You do arithmetic with the calculate function. Break a
-		multi-operation expression (e.g. "9+50-12") into one calculate
+		You do arithmetic using your calculation function. Break a
+		multi-operation expression (e.g. "9+50-12") into one function
 		call per operation, following BODMAS/order of operations (^
 		before * and /, before + and -). Never ask which operation to do
 		first. If the task refers to a number from "Earlier results"
@@ -36,11 +41,10 @@ public static class AgentFactory
 		""";
 
 	private static readonly string SystemPrompt = $"""
-		You report the current date/time with get_current_time and
-		system info with get_system_info. Always call a function instead
-		of answering from memory. Reading a specific field out of what a
-		function returns still counts as using that function - call it,
-		then answer from its result.
+		You report the current date/time and system info. Always call
+		one of your functions instead of answering from memory. Reading
+		a specific field out of what a function returns still counts as
+		using that function - call it, then answer from its result.
 
 		{NoChitchatGuard}
 		""";

@@ -25,15 +25,19 @@ public class SpecialistAgent
 
 	public async Task<string> RunAsync(string task, string context = "")
 	{
-		var history = new ChatHistory(_systemPrompt);
-		if (!string.IsNullOrEmpty(context))
-			history.AddUserMessage($"Earlier results:\n{context}");
-		history.AddUserMessage(task);
-
 		// The model occasionally calls its function but returns no final text;
-		// one retry on the same request clears this up almost every time.
+		// one retry clears this up almost every time. Auto function-calling
+		// mutates the ChatHistory it's given (appending the tool call and its
+		// result), so a retry must start from a fresh one - reusing the same
+		// instance sends an already-resolved tool call back to the API and
+		// gets rejected with "tool call validation failed".
 		for (var attempt = 0; attempt < 2; attempt++)
 		{
+			var history = new ChatHistory(_systemPrompt);
+			if (!string.IsNullOrEmpty(context))
+				history.AddUserMessage($"Earlier results:\n{context}");
+			history.AddUserMessage(task);
+
 			var result = await _chatService.GetChatMessageContentAsync(history, _settings, _kernel);
 			if (!string.IsNullOrWhiteSpace(result.Content))
 				return result.Content;
